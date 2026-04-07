@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Strawberry vs Cricket: Ultimate Dash</title>
+    <style>
+        * { box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #161625;
+            background-image: radial-gradient(circle at top, #2b2b45, #161625);
+            color: white;
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        h1 {
+            margin: 0 0 10px 0;
+            text-align: center;
+            font-size: 1.8rem;
+            text-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+
+        #announcer {
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #ffd700;
+            text-align: center;
+            min-height: 45px;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 10px;
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 800px;
+            gap: 20px;
+        }
+
+        /* --- THE BOARD --- */
+        .board-container {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 10px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        .cell {
+            aspect-ratio: 1 / 1;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            font-size: 1.2rem;
+        }
+
+        .start-cell { background: rgba(255, 255, 255, 0.25); border: 1px dashed rgba(255,255,255,0.8); }
+        .end-cell { background: #ffd700; border: 2px solid #ff8c00; box-shadow: 0 0 10px #ffd700; }
+        
+        .boost-cell { background: rgba(82, 183, 136, 0.4); border: 1px solid #52b788; box-shadow: inset 0 0 10px rgba(82, 183, 136, 0.8); }
+        .trap-cell { background: rgba(239, 35, 60, 0.4); border: 1px solid #ef233c; box-shadow: inset 0 0 10px rgba(239, 35, 60, 0.8); }
+
+        .token {
+            position: absolute;
+            font-size: 1.4rem;
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
+            z-index: 5;
+        }
+
+        /* --- CONTROLS --- */
+        .controls-wrapper {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .player-panel {
+            flex: 1;
+            border-radius: 15px;
+            padding: 15px 10px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            position: relative;
+        }
+
+        .player1 {
+            background: linear-gradient(135deg, #ff4d6d, #c9184a);
+            border: 2px solid #ffb3c6;
+        }
+
+        .player2 {
+            background: linear-gradient(135deg, #c70039, #900c3f);
+            border: 2px solid #ffd700;
+        }
+
+        .player-title {
+            font-size: 1.1rem;
+            font-weight: bold;
+            line-height: 1.2;
+            margin-bottom: 10px;
+        }
+
+        .active-turn {
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.8);
+            transform: translateY(-5px);
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+
+        .inactive-turn {
+            opacity: 0.5;
+            transform: translateY(0);
+            transition: all 0.3s ease;
+        }
+
+        .dice-btn {
+            background: #fff;
+            border: none;
+            border-radius: 15px;
+            width: 70px;
+            height: 70px;
+            font-size: 3.5rem;
+            line-height: 70px;
+            cursor: pointer;
+            box-shadow: inset 0 -4px 10px rgba(0,0,0,0.2), 0 4px 10px rgba(0,0,0,0.4);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: 0.2s;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+        }
+
+        .dice-btn:active:not(:disabled) { transform: scale(0.95); }
+        .dice-btn:disabled { background: #d0d0d0; cursor: not-allowed; }
+
+        .p1-dice { color: #c9184a; }
+        .p2-dice { color: #900c3f; }
+        .status-text { font-size: 0.9rem; font-weight: bold; }
+
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            20% { transform: translate(-2px, 0px) rotate(10deg); }
+            40% { transform: translate(1px, -1px) rotate(20deg); }
+            60% { transform: translate(-2px, 1px) rotate(0deg); }
+            80% { transform: translate(-1px, -1px) rotate(-20deg); }
+            100% { transform: translate(1px, -2px) rotate(-10deg); }
+        }
+        .shaking { animation: shake 0.4s infinite; }
+
+        /* --- THE IN-GAME POPUP MODAL --- */
+        #mystery-popup {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.85); z-index: 100;
+            display: flex; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+        }
+        #mystery-popup.show { opacity: 1; pointer-events: all; }
+
+        .popup-content {
+            background: linear-gradient(135deg, #2b2b45, #161625);
+            border-radius: 20px; padding: 30px; text-align: center;
+            max-width: 85%; transform: scale(0.8); transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        #mystery-popup.show .popup-content { transform: scale(1); }
+        
+        .popup-boost { border: 4px solid #52b788; box-shadow: 0 0 40px rgba(82, 183, 136, 0.6); }
+        .popup-trap { border: 4px solid #ef233c; box-shadow: 0 0 40px rgba(239, 35, 60, 0.6); }
+
+        #popup-title { margin: 0 0 15px 0; font-size: 2rem; }
+        .popup-boost #popup-title { color: #52b788; }
+        .popup-trap #popup-title { color: #ef233c; }
+        #popup-text { font-size: 1.3rem; margin: 0; line-height: 1.4; white-space: pre-line; }
+
+        /* --- THE GAME OVER POPUP --- */
+        #winner-popup {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.9); z-index: 200;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.5s ease;
+        }
+        #winner-popup.show { opacity: 1; pointer-events: all; }
+
+        .winner-content {
+            background: linear-gradient(135deg, #ffd700, #ff8c00);
+            color: #161625; padding: 40px; border-radius: 20px; text-align: center;
+            box-shadow: 0 0 50px #ffd700; transform: scale(0.5); transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        #winner-popup.show .winner-content { transform: scale(1); }
+
+        #winner-title { margin: 0 0 10px 0; font-size: 2.5rem; text-shadow: 0 2px 5px rgba(255,255,255,0.5); }
+        #winner-name { font-size: 2rem; font-weight: bold; margin: 0; }
+
+        .play-again-btn {
+            margin-top: 25px; padding: 15px 30px; font-size: 1.3rem; font-weight: bold;
+            background: #161625; color: white; border: 2px solid white; border-radius: 10px;
+            cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.3); transition: 0.2s;
+        }
+        .play-again-btn:active { transform: scale(0.95); box-shadow: 0 2px 5px rgba(0,0,0,0.3); }
+
+    </style>
+</head>
+<body>
+
+    <div id="mystery-popup">
+        <div class="popup-content" id="popup-box">
+            <h2 id="popup-title">TITLE</h2>
+            <p id="popup-text">Message goes here</p>
+        </div>
+    </div>
+
+    <div id="winner-popup">
+        <div class="winner-content">
+            <h2 id="winner-title">🏆 CHAMPION! 🏆</h2>
+            <p id="winner-name">Name</p>
+            <button class="play-again-btn" onclick="resetGame()">Play Again 🔄</button>
+        </div>
+    </div>
+
+    <h1>🏆 The Ultimate Ludo Dash 🏆</h1>
+    <div id="announcer">Shreya's Turn!</div>
+
+    <div class="game-container">
+        <div class="board-container" id="board"></div>
+
+        <div class="controls-wrapper">
+            <div id="panel1" class="player-panel player1 active-turn">
+                <div class="player-title">🍓 Shreya's<br>Squad</div>
+                <button id="dice1" class="dice-btn p1-dice" onclick="rollDice(1)">🎲</button>
+                <div id="status1" class="status-text">Your Turn!</div>
+            </div>
+
+            <div id="panel2" class="player-panel player2 inactive-turn">
+                <div class="player-title">🏏 Ritik's<br>Strikers</div>
+                <button id="dice2" class="dice-btn p2-dice" onclick="rollDice(2)" disabled>🎲</button>
+                <div id="status2" class="status-text">Waiting...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const TRACK_LENGTH = 40;
+        let p1Pos = 0;
+        let p2Pos = 0;
+        let currentTurn = 1; 
+        let isRolling = false;
+
+        const boardEl = document.getElementById('board');
+        const announcer = document.getElementById('announcer');
+        const diceFaces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+        const specialCells = {
+            5:  { type: 'boost', move: 4, msg: "🏏 Free Hit!\nRun 4 steps forward!" },
+            12: { type: 'trap',  move: -3, msg: "🍓 Slipped on Strawberry Jam!\nFall back 3 steps!" },
+            18: { type: 'boost', move: 6, msg: "👑 Virat Kohli hits a MASSIVE SIX!\nJump 6 steps!" },
+            23: { type: 'trap',  move: -4, msg: "👧 Laddo stole your strawberry!\nChase her back 4 steps!" },
+            28: { type: 'boost', move: 5, msg: "🍲 Ate a magical bowl of Gajar Halwa!\nPower forward 5 steps!" },
+            34: { type: 'trap',  move: -5, msg: "💥 Bowled a No-Ball!\nPenalty of 5 steps backward!" }
+        };
+
+        function createBoard() {
+            boardEl.innerHTML = '';
+            for (let i = 0; i < TRACK_LENGTH; i++) {
+                let cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.id = `cell-${i}`;
+                
+                if (i === 0) cell.classList.add('start-cell');
+                if (i === TRACK_LENGTH - 1) {
+                    cell.classList.add('end-cell');
+                    cell.innerHTML = '👑';
+                }
+
+                if (specialCells[i]) {
+                    if (specialCells[i].type === 'boost') {
+                        cell.classList.add('boost-cell');
+                        cell.innerHTML = '🚀';
+                    } else {
+                        cell.classList.add('trap-cell');
+                        cell.innerHTML = '⚠️';
+                    }
+                }
+                boardEl.appendChild(cell);
+            }
+            updateBoard();
+        }
+
+        function updateBoard() {
+            document.querySelectorAll('.token').forEach(t => t.remove());
+            const cell1 = document.getElementById(`cell-${p1Pos}`);
+            const cell2 = document.getElementById(`cell-${p2Pos}`);
+
+            if (cell1) {
+                let t1 = document.createElement('div');
+                t1.className = 'token';
+                t1.innerText = '🍓';
+                if (p1Pos === p2Pos && p1Pos !== 0) t1.style.transform = 'translate(-25%, -25%) scale(0.8)';
+                cell1.appendChild(t1);
+            }
+
+            if (cell2) {
+                let t2 = document.createElement('div');
+                t2.className = 'token';
+                t2.innerText = '🏏';
+                if (p1Pos === p2Pos && p2Pos !== 0) t2.style.transform = 'translate(25%, 25%) scale(0.8)';
+                cell2.appendChild(t2);
+            }
+        }
+
+        function getWeightedRoll() {
+            const chance = Math.floor(Math.random() * 100) + 1;
+            if (chance <= 18) return 1;
+            if (chance <= 36) return 2;
+            if (chance <= 54) return 3;
+            if (chance <= 72) return 4;
+            if (chance <= 90) return 5;
+            return 6; 
+        }
+
+        function rollDice(playerNum) {
+            if (isRolling || currentTurn !== playerNum) return;
+            isRolling = true;
+
+            const diceBtn = document.getElementById(`dice${playerNum}`);
+            const status = document.getElementById(`status${playerNum}`);
+            diceBtn.classList.add('shaking');
+            
+            let rollInterval = setInterval(() => {
+                diceBtn.innerText = diceFaces[Math.floor(Math.random() * 6)];
+            }, 80);
+
+            setTimeout(() => {
+                clearInterval(rollInterval);
+                diceBtn.classList.remove('shaking');
+                
+                const roll = getWeightedRoll();
+                diceBtn.innerText = diceFaces[roll - 1]; 
+                status.innerText = `Rolled a ${roll}!`;
+
+                executeMove(playerNum, roll);
+            }, 700);
+        }
+
+        function triggerPopup(effect, callback) {
+            const popup = document.getElementById('mystery-popup');
+            const popupBox = document.getElementById('popup-box');
+            const title = document.getElementById('popup-title');
+            const text = document.getElementById('popup-text');
+
+            if (effect.type === 'boost') {
+                title.innerText = "🚀 MEGA BOOST! 🚀";
+                popupBox.className = "popup-content popup-boost";
+            } else {
+                title.innerText = "⚠️ OH NO! ⚠️";
+                popupBox.className = "popup-content popup-trap";
+            }
+
+            text.innerText = effect.msg;
+            popup.classList.add('show');
+
+            setTimeout(() => {
+                popup.classList.remove('show');
+                setTimeout(callback, 300); 
+            }, 2500);
+        }
+
+        function executeMove(playerNum, roll) {
+            moveToken(playerNum, roll);
+
+            if (checkWin()) return;
+
+            let currentPos = playerNum === 1 ? p1Pos : p2Pos;
+            
+            if (specialCells[currentPos]) {
+                let effect = specialCells[currentPos];
+                
+                triggerPopup(effect, () => {
+                    moveToken(playerNum, effect.move);
+                    if (checkWin()) return;
+                    finalizeTurn(playerNum, roll);
+                });
+            } else {
+                finalizeTurn(playerNum, roll);
+            }
+        }
+
+        function moveToken(playerNum, amount) {
+            if (playerNum === 1) {
+                p1Pos += amount;
+                if (p1Pos < 0) p1Pos = 0;
+                if (p1Pos >= TRACK_LENGTH - 1) p1Pos = TRACK_LENGTH - 1;
+            } else {
+                p2Pos += amount;
+                if (p2Pos < 0) p2Pos = 0;
+                if (p2Pos >= TRACK_LENGTH - 1) p2Pos = TRACK_LENGTH - 1;
+            }
+            updateBoard();
+        }
+
+        function checkWin() {
+            if (p1Pos === TRACK_LENGTH - 1) {
+                showWinner("Shreya's Squad 🍓");
+                return true;
+            }
+            if (p2Pos === TRACK_LENGTH - 1) {
+                showWinner("Ritik's Strikers 🏏");
+                return true;
+            }
+            return false;
+        }
+
+        function showWinner(winnerName) {
+            document.getElementById('dice1').disabled = true;
+            document.getElementById('dice2').disabled = true;
+            announcer.innerText = `🎉 ${winnerName} WINS! 🎉`;
+            
+            // Pop the winner screen!
+            document.getElementById('winner-name').innerText = winnerName;
+            document.getElementById('winner-popup').classList.add('show');
+        }
+
+        function resetGame() {
+            // Reset variables
+            p1Pos = 0;
+            p2Pos = 0;
+            currentTurn = 1;
+            isRolling = false;
+
+            // Hide winner screen
+            document.getElementById('winner-popup').classList.remove('show');
+
+            // Reset UI
+            document.getElementById('panel1').className = 'player-panel player1 active-turn';
+            document.getElementById('panel2').className = 'player-panel player2 inactive-turn';
+            
+            document.getElementById('dice1').disabled = false;
+            document.getElementById('dice2').disabled = true;
+            
+            document.getElementById('dice1').innerText = '🎲';
+            document.getElementById('dice2').innerText = '🎲';
+
+            document.getElementById('status1').innerText = 'Your Turn!';
+            document.getElementById('status2').innerText = 'Waiting...';
+
+            announcer.innerText = "Shreya's Turn!";
+
+            updateBoard();
+        }
+
+        function finalizeTurn(playerNum, roll) {
+            if (p1Pos === p2Pos && p1Pos !== 0) {
+                if (playerNum === 1) {
+                    p2Pos = 0;
+                    announcer.innerText = "💥 BAM! Shreya smashed Ritik's wicket! Back to start!";
+                } else {
+                    p1Pos = 0;
+                    announcer.innerText = "💥 BAM! Ritik crushed Shreya's strawberry! Back to start!";
+                }
+                updateBoard();
+                setTimeout(() => switchTurn(roll), 2000);
+            } else {
+                switchTurn(roll);
+            }
+        }
+
+        function switchTurn(lastRoll) {
+            if (lastRoll === 6) {
+                announcer.innerText = `Rolled a 6! Player ${currentTurn} gets a bonus roll!`;
+                isRolling = false;
+                return;
+            }
+
+            currentTurn = currentTurn === 1 ? 2 : 1;
+            
+            document.getElementById('panel1').className = currentTurn === 1 ? 'player-panel player1 active-turn' : 'player-panel player1 inactive-turn';
+            document.getElementById('panel2').className = currentTurn === 2 ? 'player-panel player2 active-turn' : 'player-panel player2 inactive-turn';
+            
+            document.getElementById('dice1').disabled = currentTurn !== 1;
+            document.getElementById('dice2').disabled = currentTurn !== 2;
+            
+            document.getElementById('dice1').innerText = currentTurn === 1 ? '🎲' : '🎲';
+            document.getElementById('dice2').innerText = currentTurn === 2 ? '🎲' : '🎲';
+
+            document.getElementById('status1').innerText = currentTurn === 1 ? 'Your Turn!' : 'Waiting...';
+            document.getElementById('status2').innerText = currentTurn === 2 ? 'Your Turn!' : 'Waiting...';
+
+            announcer.innerText = currentTurn === 1 ? "Shreya's Turn!" : "Ritik's Turn!";
+            isRolling = false;
+        }
+
+        createBoard();
+    </script>
+</body>
+</html>
